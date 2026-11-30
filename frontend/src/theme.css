@@ -305,8 +305,9 @@ label {
   gap: var(--space-1) var(--space-2);
 }
 
-/* Header bar: sticky, full width, a 56 px row of logo and name, the nav slot
-   and the actions. */
+/* Header bar: sticky, full width, 56 px with its bottom border: a row of logo
+   and name, the nav slot and the actions. Below 48rem the nav is behind the
+   menu button. */
 
 .app-header {
   position: sticky;
@@ -322,7 +323,7 @@ label {
   justify-content: space-between;
   gap: var(--space-4);
   max-width: var(--page-max);
-  height: var(--bar-height);
+  height: calc(var(--bar-height) - 1px); /* the border makes up the rest */
   margin: 0 auto;
   padding: 0 var(--space-4);
 }
@@ -340,19 +341,8 @@ label {
   white-space: nowrap;
 }
 
-/* Below 48rem a public demo's key button may not fit beside the name, so the
-   actions wrap under it rather than squeeze. */
-@media (max-width: 47.99rem) {
-  .app-bar {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: var(--bar-height);
-    padding-block: var(--space-1);
-    row-gap: var(--space-2);
-  }
-}
-
-/* The nav slot shows from 48rem up. */
+/* The nav slot shows from 48rem up; below it the menu button opens the same
+   links in the phone menu. */
 .app-nav {
   display: none;
   gap: var(--space-1);
@@ -365,27 +355,74 @@ label {
   }
 }
 
-.app-nav a {
+.app-nav a,
+.app-menu a {
   color: var(--color-text);
   text-decoration: none;
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);
 }
 
-.app-nav a:hover {
+.app-nav a:hover,
+.app-menu a:hover {
   background: var(--color-surface-sunken);
 }
 
-.app-nav a[aria-current='page'] {
+.app-nav a[aria-current='page'],
+.app-menu a[aria-current='page'] {
   background: var(--color-accent-subtle);
   color: var(--color-accent);
 }
 
+/* The right group: the theme toggle, then the menu button below 48rem. */
 .app-bar-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.menu-toggle {
+  display: none;
+  place-items: center;
+  width: var(--control-height);
+  padding: 0;
+}
+
+.menu-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+@media (max-width: 47.99rem) {
+  .menu-toggle {
+    display: inline-grid;
+  }
+}
+
+/* The phone menu: a panel under the bar, the width of the window. */
+.app-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-2);
+}
+
+.app-menu[hidden] {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .app-menu {
+    display: none;
+  }
 }
 
 /* Footer: small muted text on the page background, under a hairline. The inner
@@ -441,11 +478,13 @@ label {
   }
 }
 
-/* The page title and its tagline open main. */
+/* The page title and its tagline open main. They share a baseline row, as in
+   translate and ocr, and the tagline wraps under the title on a phone. */
 .app-heading {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
   margin-bottom: var(--space-4);
 }
 
