@@ -276,8 +276,11 @@ test('widening past 48rem closes the menu and shows the nav', async ({ page, api
   await expect(page.getByRole('banner').getByRole('navigation', { name: 'Main' })).toHaveCount(1)
   await expect(page.locator('.app-nav')).toBeVisible()
   await expect(page.locator('.app-menu')).toBeHidden()
-  await expect(button).toBeHidden()
-  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  // Hidden from 48rem, so found by its class rather than its role.
+  const hiddenButton = page.locator('.menu-toggle')
+  await expect(hiddenButton).toBeHidden()
+  await expect(hiddenButton).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('#app-menu')).toHaveAttribute('hidden', '')
 })
 
 // As in translate and ocr, the page title and its tagline share one row on a desktop.

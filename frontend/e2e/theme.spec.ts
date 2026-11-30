@@ -60,7 +60,7 @@ test('the toggle is a 42 px secondary button with 16 px text at the right of the
   await toggle.click()
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light')
 
-  // The size holds on a phone, where the bar wraps.
+  // The size holds on a phone.
   await page.setViewportSize({ width: 360, height: 800 })
   expect((await toggle.boundingBox())!.height).toBe(42)
   expect(await toggle.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
