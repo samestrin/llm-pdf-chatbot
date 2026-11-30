@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- The header matches the translate and OCR demos. Below 768 px a **Menu** button after the theme button opens the `Main` nav (**Chat** and **API**) in a panel under the bar; a second click or Escape closes it (Escape returns focus to the button), and widening the window past 768 px closes it. From 768 px up the title "LLM PDF Chatbot" and its tagline share one row instead of two lines. The sticky header is now 56 px tall including its bottom border (it was 57 px).
 - The footer's **MIT License** is now a link to the repo's LICENSE on GitHub (`https://github.com/samestrin/llm-pdf-chatbot/blob/main/LICENSE`) — the only external URL in the page. The copyright line before it is unchanged, and the app does not package or serve the licence file.
 
 - The README screenshots and the web-app guide's images (`docs/img/upload.png`, `answer.png`, `citation.png`, `dark.png`, `phone.png`) are regenerated from the fixture-backed page, so they show the shared demo shell: the 56 px header bar with the logo, the name **PDF Chat** and the theme button, the 76rem (1216 px) content width, and the shell's button sizes. No page still describes the removed header key button or its dialog; the key entry is the open **Model access** panel.
