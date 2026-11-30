@@ -72,6 +72,15 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await seriousViolations(page)).toEqual([])
     })
 
+    test('the open phone menu has no serious or critical violation', async ({ page, api }) => {
+      void api
+      await page.setViewportSize({ width: 375, height: 800 })
+      await page.goto('/')
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await expect(page.locator('#app-menu')).toBeVisible()
+      expect(await seriousViolations(page)).toEqual([])
+    })
+
     test('the open viewer has no serious or critical violation', async ({ page, api }) => {
       api.on('GET', '/api/collections', json([{ id: 1, name: 'default', documents: [report] }]))
       api.on('POST', '/api/collections/default/chat', answer)

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import App, { copyrightYears } from './App'
 
 // The only external URL allowed in the page (docs/demo-shell.md, Footer):
@@ -101,6 +101,67 @@ describe('App', () => {
     ])
     expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'API' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('has a Menu button that opens the nav as a menu and closes it on Escape', () => {
+    stubFetch(() => Promise.resolve(Response.json({ status: 'ok' })))
+    render(<App />)
+
+    const banner = screen.getByRole('banner')
+    const button = within(banner).getByRole('button', { name: 'Menu' })
+    const menu = document.getElementById(button.getAttribute('aria-controls')!)!
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(menu).not.toBeVisible()
+
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(menu).toBeVisible()
+    expect(menu).toHaveAccessibleName('Main')
+    const links = within(menu).getAllByRole('link')
+    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Chat', '/'],
+      ['API', '/api/docs'],
+    ])
+    expect(within(menu).getByRole('link', { name: 'Chat' })).toHaveAttribute('aria-current', 'page')
+
+    // Escape inside the menu closes it and puts focus back on the button.
+    within(menu).getByRole('link', { name: 'API' }).focus()
+    fireEvent.keyDown(within(menu).getByRole('link', { name: 'API' }), { key: 'Escape' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(menu).not.toBeVisible()
+    expect(button).toHaveFocus()
+
+    // Another key leaves it open; a second click closes it.
+    fireEvent.click(button)
+    fireEvent.keyDown(menu, { key: 'Tab' })
+    expect(menu).toBeVisible()
+    fireEvent.click(button)
+    expect(menu).not.toBeVisible()
+  })
+
+  it('closes the menu when the window widens past 48rem', () => {
+    stubFetch(() => Promise.resolve(Response.json({ status: 'ok' })))
+    let onChange: ((event: { matches: boolean }) => void) | undefined
+    const removed = vi.fn()
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_: string, cb: typeof onChange) => {
+        if (query === '(min-width: 48rem)') onChange = cb
+      },
+      removeEventListener: removed,
+    }))
+    const { unmount } = render(<App />)
+
+    const button = within(screen.getByRole('banner')).getByRole('button', { name: 'Menu' })
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    act(() => onChange!({ matches: false }))
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    act(() => onChange!({ matches: true }))
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    unmount()
+    expect(removed).toHaveBeenCalled()
   })
 
   it('has the shell footer: the copyright line, MIT License and the API link', () => {

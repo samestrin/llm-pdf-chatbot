@@ -89,7 +89,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-test('at 1600 px the header bar and the content are 1216 px wide and the bar is 56 px tall', async ({
+test('at 1600 px the header bar and the content are 1216 px wide and the header is 56 px tall', async ({
   page,
   api,
 }) => {
@@ -102,7 +102,8 @@ test('at 1600 px the header bar and the content are 1216 px wide and the bar is 
   const row = (await page.locator('header .app-bar').boundingBox())!
   const content = (await page.locator('main > :first-child').boundingBox())!
   expect(row.width).toBe(1216)
-  expect(row.height).toBe(56)
+  // The whole sticky header, its bottom border included, is 56 px.
+  expect((await page.getByRole('banner').boundingBox())!.height).toBe(56)
   expect(content.width).toBe(1216)
   expect(row.x).toBe(content.x)
   // Logo, name and nav slot are in the bar; the page title is not.
@@ -214,6 +215,97 @@ test('below 48rem the nav slot is hidden and the bar does not scroll sideways', 
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden()
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
 })
+
+// The shell's phone menu, as in translate and ocr: below 48rem the nav is behind
+// a "Menu" disclosure button at the right, after the theme toggle.
+test('at 375 px the menu button reaches Chat and API and Escape closes it', async ({
+  page,
+  api,
+}) => {
+  withContent(api)
+  await page.setViewportSize({ width: 375, height: HEIGHT })
+  await page.goto('/')
+  const banner = page.getByRole('banner')
+  const button = banner.getByRole('button', { name: 'Menu' })
+  await expect(button).toBeVisible()
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  await expect(banner.getByRole('navigation', { name: 'Main' })).toBeHidden()
+
+  // The theme toggle, then the menu button, at the right of the row.
+  const toggle = (await banner.getByRole('button', { name: /theme/ }).boundingBox())!
+  const menuButton = (await button.boundingBox())!
+  expect(toggle.x + toggle.width).toBeLessThan(menuButton.x)
+  expect(Math.abs(toggle.y + toggle.height / 2 - (menuButton.y + menuButton.height / 2))).toBeLessThanOrEqual(1)
+
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+  const menu = banner.getByRole('navigation', { name: 'Main' })
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/')
+  await expect(menu.getByRole('link', { name: 'Chat' })).toHaveAttribute('aria-current', 'page')
+  await expect(menu.getByRole('link', { name: 'API' })).toHaveAttribute('href', '/api/docs')
+  await expect(menu.getByRole('link', { name: 'API' })).toBeInViewport()
+  await page.keyboard.press('Tab')
+  await expect(menu.getByRole('link', { name: 'Chat' })).toBeFocused()
+
+  // Escape closes it and gives focus back to the button.
+  await page.keyboard.press('Escape')
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  await expect(menu).toBeHidden()
+  await expect(button).toBeFocused()
+
+  // A click opens and closes it too; the header stays 56 px and nothing scrolls sideways.
+  await button.click()
+  await expect(menu).toBeVisible()
+  await button.click()
+  await expect(menu).toBeHidden()
+  expect((await banner.boundingBox())!.height).toBe(56)
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('widening past 48rem closes the menu and shows the nav', async ({ page, api }) => {
+  withContent(api)
+  await page.setViewportSize({ width: 375, height: HEIGHT })
+  await page.goto('/')
+  const button = page.getByRole('button', { name: 'Menu' })
+  await button.click()
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+
+  await page.setViewportSize({ width: 1024, height: HEIGHT })
+  await expect(page.getByRole('banner').getByRole('navigation', { name: 'Main' })).toHaveCount(1)
+  await expect(page.locator('.app-nav')).toBeVisible()
+  await expect(page.locator('.app-menu')).toBeHidden()
+  // Hidden from 48rem, so found by its class rather than its role.
+  const hiddenButton = page.locator('.menu-toggle')
+  await expect(hiddenButton).toBeHidden()
+  await expect(hiddenButton).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('#app-menu')).toHaveAttribute('hidden', '')
+})
+
+// As in translate and ocr, the page title and its tagline share one row on a desktop.
+for (const width of [1280, 1600] as const) {
+  test(`at ${width} px the title and the tagline are on one line`, async ({ page, api }) => {
+    withContent(api)
+    await page.setViewportSize({ width, height: HEIGHT })
+    await page.goto('/')
+    const main = page.getByRole('main')
+    const title = (await main.getByRole('heading', { level: 1 }).boundingBox())!
+    const tagline = main.locator('.tagline')
+    const line = (await tagline.boundingBox())!
+    // The tagline sits right of the title, on the same row, in one line of text.
+    expect(title.x + title.width).toBeLessThan(line.x)
+    expect(line.y).toBeLessThan(title.y + title.height)
+    expect(title.y).toBeLessThan(line.y + line.height)
+    const lines = await tagline.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+    })
+    expect(lines).toBe(1)
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
+  })
+}
 
 test('on a phone the documents panel stacks above the chat at full width', async ({
   page,

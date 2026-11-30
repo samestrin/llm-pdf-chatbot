@@ -49,6 +49,18 @@ export function publicNotice(ttlMinutes: number | null): string {
   }`
 }
 
+/** The main nav's links, in the bar from 48rem and in the phone menu below it. */
+function NavLinks() {
+  return (
+    <>
+      <a href="/" aria-current="page">
+        Chat
+      </a>
+      <a href="/api/docs">API</a>
+    </>
+  )
+}
+
 export default function App() {
   const [health, setHealth] = useState<Health | 'checking'>('checking')
   // `null` until the documents panel first loads them.
@@ -65,6 +77,8 @@ export default function App() {
   // The open PDF viewer, and the control that opened it, so closing puts focus back there.
   const [viewing, setViewing] = useState<Viewing | null>(null)
   const opener = useRef<HTMLElement | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
   const openViewer = useCallback((target: Viewing, from: HTMLElement) => {
     opener.current = from
     setViewing(target)
@@ -89,6 +103,17 @@ export default function App() {
     },
     [onLoaded],
   )
+
+  // The phone menu: widening the window past 48rem closes it.
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const wide = matchMedia('(min-width: 48rem)')
+    const onChange = (event: { matches: boolean }) => {
+      if (event.matches) setMenuOpen(false)
+    }
+    wide.addEventListener('change', onChange)
+    return () => wide.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -131,15 +156,42 @@ export default function App() {
             PDF Chat
           </a>
           <nav className="app-nav" aria-label="Main">
-            <a href="/" aria-current="page">
-              Chat
-            </a>
-            <a href="/api/docs">API</a>
+            <NavLinks />
           </nav>
           <div className="app-bar-actions">
             <ThemeToggle />
+            <button
+              ref={menuButton}
+              type="button"
+              className="secondary menu-toggle"
+              aria-label="Menu"
+              aria-controls="app-menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <rect x="2" y="3" width="12" height="2" rx="1" />
+                <rect x="2" y="7" width="12" height="2" rx="1" />
+                <rect x="2" y="11" width="12" height="2" rx="1" />
+              </svg>
+            </button>
           </div>
         </div>
+        {/* The phone menu, as in translate and ocr: below 48rem the nav is behind
+            the Menu button. Escape closes it and gives focus back to the button. */}
+        <nav
+          id="app-menu"
+          className="app-menu"
+          aria-label="Main"
+          hidden={!menuOpen}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            setMenuOpen(false)
+            menuButton.current?.focus()
+          }}
+        >
+          <NavLinks />
+        </nav>
       </header>
       <main id="main" className="app">
         <div className="app-content">
