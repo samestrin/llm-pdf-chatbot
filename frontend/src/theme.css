@@ -358,6 +358,7 @@ label {
 .app-nav a,
 .app-menu a {
   color: var(--color-text);
+  font-weight: var(--weight-medium);
   text-decoration: none;
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);

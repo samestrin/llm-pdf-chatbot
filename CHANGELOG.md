@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- The header nav links (**Chat** and **API**, in the bar and in the phone menu) are medium weight (500), as in the PDF OCR and Translate demos; they were regular (400). A measured shell list, `frontend/e2e/shell-spec.ts`, now holds the shared demo shell's numbers (header 56 px with its border, 1216 px content and header/footer rows, the name and the footer text 16 px inside the row, nav beside the name, a 42 px / 16 px theme button, a one-line title row, the notice, the key panel, card padding and the footer) at 375, 1280, 1600 and 2000 px in light and dark, and `frontend/e2e/shell.spec.ts` checks the page against it. The same file is meant to be copied unchanged into the PDF OCR and Translate repos.
 - The header matches the translate and OCR demos. Below 768 px a **Menu** button after the theme button opens the `Main` nav (**Chat** and **API**) in a panel under the bar; a second click or Escape closes it (Escape returns focus to the button), and widening the window past 768 px closes it. From 768 px up the title "LLM PDF Chatbot" and its tagline share one row instead of two lines. The sticky header is now 56 px tall including its bottom border (it was 57 px).
 - The footer's **MIT License** is now a link to the repo's LICENSE on GitHub (`https://github.com/samestrin/llm-pdf-chatbot/blob/main/LICENSE`) — the only external URL in the page. The copyright line before it is unchanged, and the app does not package or serve the licence file.
 
