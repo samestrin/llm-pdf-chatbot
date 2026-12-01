@@ -35,14 +35,15 @@ export interface ShellRow {
   selector: string
   /**
    * Box (px, from the viewport's top left): x, y, width, height, right, bottom,
-   * centerX, centerY. Also: visible (boolean), lines (line boxes of its text),
+   * centerX, centerY, baseline (of its first line of text). Also: visible (boolean),
+   * lines (line boxes of its text),
    * text (the trimmed text, a RegExp to match), count (matches of `count` inside
    * it), or `css:<property>` (the computed value, a string).
    */
   property: string
   expected: Expected<number | string | boolean | RegExp>
   /** Measure the property minus this edge of another element (a gap, in px). */
-  from?: { selector: string; edge: 'x' | 'y' | 'right' | 'bottom' }
+  from?: { selector: string; edge: 'x' | 'y' | 'right' | 'bottom' | 'baseline' }
   /** For property `count`: what to count inside the element. */
   count?: string
   /** Check every match, not only the first. */
@@ -148,7 +149,7 @@ export const SHELL: ShellRow[] = [
   { item: 'title colour', selector: TITLE, property: 'css:color', expected: TEXT, source: 'spec: --color-text' },
   { item: 'title row one line', selector: TAGLINE, property: 'lines', expected: DESKTOP(1), source: 'owner: title row one line; measured: both 1' },
   { item: 'tagline beside the title', selector: TAGLINE, property: 'x', from: { selector: TITLE, edge: 'right' }, expected: DESKTOP(12), source: 'measured: both 12 (--space-3)' },
-  { item: 'tagline on the title row', selector: TAGLINE, property: 'y', expected: DESKTOP(75), source: 'measured: both 75 (shares the title baseline)' },
+  { item: 'tagline on the title baseline', selector: TAGLINE, property: 'baseline', from: { selector: TITLE, edge: 'baseline' }, expected: DESKTOP(0), source: 'measured: both 0 (align-items: baseline); its y depends on the font, the baseline does not' },
   { item: 'tagline under the title', selector: TAGLINE, property: 'y', from: { selector: TITLE, edge: 'bottom' }, expected: { 375: 4 }, source: 'spec: gap --space-1' },
   { item: 'tagline left edge below 48rem', selector: TAGLINE, property: 'x', expected: { 375: 16 }, source: 'spec: first thing in main' },
   { item: 'tagline size', selector: TAGLINE, property: 'css:font-size', expected: '16px', source: 'spec: --text-base' },
@@ -218,6 +219,7 @@ interface Measured {
   y: number
   width: number
   height: number
+  baseline: number
   visible: boolean
   lines: number
   text: string
@@ -235,11 +237,18 @@ async function measure(page: Page, selector: string, cssName: string, count: str
         const range = document.createRange()
         range.selectNodeContents(el)
         const rects = [...range.getClientRects()].filter((r) => r.width > 0)
+        // An empty inline-block sits with its bottom on the baseline of the line it is on.
+        const probe = document.createElement('span')
+        probe.style.cssText = 'display:inline-block;width:0;height:0'
+        el.prepend(probe)
+        const baseline = probe.getBoundingClientRect().bottom
+        probe.remove()
         return {
           x: box.x,
           y: box.y,
           width: box.width,
           height: box.height,
+          baseline,
           visible: box.width > 0 && box.height > 0 && style.visibility !== 'hidden',
           lines: new Set(rects.map((r) => Math.round(r.top))).size,
           text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -267,7 +276,7 @@ function read(m: Measured, property: string): number | string | boolean {
   }
 }
 
-const EDGES = { x: 'x', y: 'y', right: 'right', bottom: 'bottom' } as const
+const EDGES = { x: 'x', y: 'y', right: 'right', bottom: 'bottom', baseline: 'baseline' } as const
 // Sub-pixel layout differs a little between machines; anything past half a pixel is a difference.
 const TOLERANCE = 0.5
 

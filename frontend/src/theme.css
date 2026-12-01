@@ -386,6 +386,8 @@ label {
 .menu-toggle {
   display: none;
   place-items: center;
+  /* Square at any width: a wider theme toggle beside it must not squeeze it. */
+  flex: none;
   width: var(--control-height);
   padding: 0;
 }
@@ -399,6 +401,12 @@ label {
 @media (max-width: 47.99rem) {
   .menu-toggle {
     display: inline-grid;
+  }
+
+  /* With the nav hidden the space between the name and the buttons is only a
+     minimum: half of it lets a wider system font still fit the 375 px row. */
+  .app-bar {
+    column-gap: var(--space-2);
   }
 }
 
