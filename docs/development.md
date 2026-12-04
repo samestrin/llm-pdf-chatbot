@@ -50,6 +50,8 @@ npm run test:e2e   # browser tests (Playwright, chromium)
 
 The browser tests start their own Vite dev server and never call a real backend: every `/api` request from the page is answered by a route fixture in `frontend/e2e/fixtures.ts`, and a request with no fixture fails the test. A streamed chat answer cannot be sent in pieces by a route fixture, so the chat test lets its request through the dev server's `/api` proxy to `frontend/e2e/fake-backend.mjs`, which streams an answer the test scripts and releases one part at a time. `frontend/e2e/fixtures/sample.pdf` is a committed two-page PDF for viewer tests. Every file under a `fixtures/` directory must be listed in [fixture-licences.md](fixture-licences.md).
 
+`frontend/e2e/shell-spec.ts` is the shared demo shell as a measured list: each row is a selector, a property and the expected value per width (375, 1280, 1600, 2000 px) and theme, with its source. `frontend/e2e/shell.spec.ts` checks the page against every row and lists each difference. The PDF OCR and Translate demos keep an identical copy of the file, so change it in all three repos at once or not at all.
+
 ## README images
 
 The images in `docs/img/` are generated, not drawn by hand, by two commands.
