@@ -818,6 +818,14 @@ article {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
+@media (max-width: 47.99rem) {
+  /* Before the first answer there is nothing to scroll over; keep the form in
+     flow so its sticky viewport offset cannot cover the empty state. */
+  .chat:not(.has-turns) .chat-form {
+    position: static;
+  }
+}
+
 .chat-form .question-field {
   flex: 1 1 100%;
 }
