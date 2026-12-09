@@ -335,6 +335,30 @@ test('on a desktop the documents panel sits beside the chat', async ({ page, api
   expect(chat.width).toBeGreaterThan(docs.width)
 })
 
+for (const scheme of ['light', 'dark'] as const) {
+  test(`at 375x812 the ${scheme} empty state clears the ask form and the form reaches the panel bottom`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.goto('/')
+
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const empty = chat.locator('.empty-state')
+    const form = chat.locator('.chat-form')
+    await expect(empty.getByRole('heading', { name: 'Nothing to ask about yet' })).toBeVisible()
+    await expect(empty.locator('p')).toBeVisible()
+
+    const emptyBox = (await empty.boundingBox())!
+    const textBox = (await empty.locator('p').boundingBox())!
+    const formBox = (await form.boundingBox())!
+    const chatBox = (await chat.boundingBox())!
+    expect(emptyBox.y + emptyBox.height).toBeLessThanOrEqual(formBox.y)
+    expect(textBox.y + textBox.height).toBeLessThanOrEqual(formBox.y)
+    expect(chatBox.y + chatBox.height - (formBox.y + formBox.height)).toBeLessThan(24)
+  })
+}
+
 test('on a phone the question box stays on screen while reading earlier answers', async ({
   page,
   api,
