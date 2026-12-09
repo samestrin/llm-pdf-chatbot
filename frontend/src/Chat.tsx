@@ -408,7 +408,11 @@ export default function Chat({
   }
 
   return (
-    <section aria-labelledby="chat-heading" aria-busy={loading} className="panel chat">
+    <section
+      aria-labelledby="chat-heading"
+      aria-busy={loading}
+      className={`panel chat${turns.length > 0 ? ' has-turns' : ''}`}
+    >
       <h2 id="chat-heading">Chat</h2>
       {loading && (
         <p className="loading">
