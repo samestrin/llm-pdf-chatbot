@@ -107,7 +107,7 @@ def test_the_chat_stream_declares_its_events_as_a_oneof_on_type():
         "claim": ["type", "text", "document", "page", "chunk_id", "quote"],
         "refusal": ["type", "passages"],
         "error": ["type", "message"],
-        "done": ["type", "mode", "model", "cost"],
+        "done": ["type", "mode", "elapsed_ms", "provider", "model", "cost"],
     }
     for kind, schema in kinds.items():
         assert list(schema["properties"]) == fields[kind], kind

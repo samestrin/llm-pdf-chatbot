@@ -280,6 +280,8 @@ def test_deep_mode_in_demo_mode_calls_the_preset_chat_model_and_never_the_rerank
     # In a demo the server embeds, with the demo preset's embedding model.
     embedded_with(engine, "demo")
     provider.responder = preset_model
+    if headers == CODE_HEADERS:
+        provider.response_headers = {"X-Demo-Model": "syn:small:text"}
     secret = headers.get("X-Model-Key") or headers["X-Demo-Code"]
     preset = credentials.load_presets()[headers.get("X-Model-Preset", "demo")]
 
@@ -297,6 +299,10 @@ def test_deep_mode_in_demo_mode_calls_the_preset_chat_model_and_never_the_rerank
     types = [e["type"] for e in events]
     assert types[-1] == "done", events
     assert "claim" in types
+    done = events[-1]
+    assert done["provider"] == preset.label
+    assert done["model"] == ("syn:small:text" if headers == CODE_HEADERS else preset.chat_model)
+    assert type(done["elapsed_ms"]) is int and done["elapsed_ms"] >= 0
     quotes = {e["quote"] for e in events if e["type"] == "claim"}
     assert quotes == {REPORT_2023, REPORT_2024}
     chats = [r for r in provider.requests if r["path"] == "/v1/chat/completions"]

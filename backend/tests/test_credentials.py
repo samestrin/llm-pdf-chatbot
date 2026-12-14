@@ -116,6 +116,12 @@ def test_a_preset_with_no_embedding_model_has_none():
     assert load_presets()["synthetic"].embedding_model is None
 
 
+def test_synthetic_chat_default_is_the_stable_text_alias():
+    model = load_presets()["synthetic"].chat_model
+    assert model == "syn:small:text"
+    assert not model.startswith("hf:")
+
+
 GOOD = {
     "id": "x",
     "label": "X",
