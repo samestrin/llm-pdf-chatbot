@@ -2,6 +2,7 @@ import json
 import math
 import re
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -190,7 +191,7 @@ def test_claims_are_events_with_document_page_chunk_id_and_quote(server):
 def test_done_reports_server_elapsed_time_provider_and_model(server, monkeypatch):
     server.stream(stream_json({"claims": [GLACIER_CLAIM]}))
     times = iter([12.0, 12.125])
-    monkeypatch.setattr(answer_module.time, "monotonic", lambda: next(times))
+    monkeypatch.setattr(answer_module, "time", SimpleNamespace(monotonic=lambda: next(times)))
 
     done = run(server)[-1]
 
@@ -1227,7 +1228,7 @@ def test_chat_done_elapsed_starts_before_question_embedding(engine, server, monk
     add_document(engine, "papers", PAPERS)
     server.responder = answer_last_message
     times = iter([30.0, 30.375])
-    monkeypatch.setattr(answer_module.time, "monotonic", lambda: next(times))
+    monkeypatch.setattr(answer_module, "time", SimpleNamespace(monotonic=lambda: next(times)))
     llm = make_client(server)
     with TestClient(create_app(engine, embedder=TopicEmbedder(), llm=llm)) as client:
         _, events = post_chat(client, {"question": "How far did the glacier retreat?"})

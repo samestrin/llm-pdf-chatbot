@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -198,7 +199,7 @@ def test_deep_done_elapsed_covers_plan_retrieval_and_answer(engine, server, monk
     two_reports(engine)
     server.responder = deep_model()
     times = iter([20.0, 20.5])
-    monkeypatch.setattr(answer_module.time, "monotonic", lambda: next(times))
+    monkeypatch.setattr(answer_module, "time", SimpleNamespace(monotonic=lambda: next(times)))
 
     _, events = deep(engine, server)
 
