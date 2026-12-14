@@ -74,13 +74,13 @@ Reads and chat are not checked against `Origin`; only the session cookie writes 
 {"type":"claim","text":"The notice period is 30 days.","document":{"id":"doc-1","filename":"lease.pdf"},"page":3,"chunk_id":"42","quote":"The notice period is 30 days."}
 {"type":"refusal","passages":[{"document":{"id":"doc-1","filename":"lease.pdf"},"page":3,"chunk_id":"42","text":"The notice period is 30 days."}]}
 {"type":"error","message":"the answer failed: the model endpoint is unreachable (check LLM_BASE_URL)"}
-{"type":"done","mode":"fast","model":"llama3.2","cost":null}
+{"type":"done","mode":"fast","elapsed_ms":1250,"provider":"OpenAI","model":"gpt-5-nano","cost":null}
 ```
 
 - `step` is deep mode only: one per sub-question, before any claim, with each retrieved page once.
 - `claim` is one claim that passed the citation check; `quote` is the exact matching page text.
 - `refusal` returns the closest passages when the question is off topic or no claim survives the citation check.
 - `error` reports a failure, including after claims were sent, so a partial answer is never marked done. A failure of the visitor's key or demo code says the plain sentence alone: `The key was rejected by <provider>`, `This demo code is used up or expired`, `<provider> is rate limiting this key. Try again shortly.` or `this preset has no embedding model`. No body the model endpoint sent is shown; it stays in the server's log.
-- `done` ends a completed answer. `cost` is `null` when it is unknown, never `0` as a stand-in.
+- `done` ends a completed answer. `elapsed_ms` is the server-measured model time in milliseconds and `provider` is the preset label. `cost` is `null` when it is unknown, never `0` as a stand-in.
 
 How the backend decides between an answer and a refusal, and how each claim is checked, is in [How it works](how-it-works.md#answers).

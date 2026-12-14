@@ -21,7 +21,7 @@
       "label": "Synthetic",
       "kind": "key",
       "base_url": "https://api.synthetic.new/openai/v1",
-      "chat_model": "hf:zai-org/GLM-5.3-Flash",
+      "chat_model": "syn:small:text",
       "embedding_model": null
     },
     {

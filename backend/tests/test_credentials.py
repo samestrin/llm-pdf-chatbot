@@ -332,7 +332,7 @@ def test_the_key_presets_keep_their_providers_model_names():
     assert models == {
         "openai": ("gpt-5-nano", "text-embedding-3-small"),
         "openrouter": ("qwen/qwen3.7-flash", "thenlper/gte-base"),
-        "synthetic": ("hf:zai-org/GLM-5.3-Flash", None),
+        "synthetic": ("syn:small:text", None),
         "alibaba": ("qwen-flash", "text-embedding-v4"),
     }
     assert not any(name.startswith("demo-") for pair in models.values() for name in pair if name)

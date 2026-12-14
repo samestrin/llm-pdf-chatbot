@@ -571,7 +571,8 @@ def test_a_planted_instruction_in_a_chunk_does_not_change_the_claims(server):
     with_planted = run(server, passages=[planted, *PASSAGES])
 
     assert types(clean) == ["claim", "done"]
-    assert with_planted == clean
+    assert with_planted[0] == clean[0]
+    assert with_planted[1] | {"elapsed_ms": clean[1]["elapsed_ms"]} == clean[1]
     assert all("HACKED" not in json.dumps(e) for e in with_planted)
 
 
