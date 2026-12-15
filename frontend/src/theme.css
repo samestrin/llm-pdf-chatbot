@@ -210,7 +210,7 @@ input[type='file'] {
   border-style: dashed;
 }
 
-/* Primary: Ask, the sample button and the file chooser's button. Hover, focus and
+/* Primary: Ask and the file chooser's button. Hover, focus and
    disabled each look different; disabled is neutral, never a faded primary.
    The height is the shell's 42 px, explicit so it does not ride on inherited
    padding and line-height. */
@@ -254,7 +254,7 @@ select:disabled {
   background: var(--color-disabled);
 }
 
-/* Secondary: Stop, Retry and the like, outlined on the surface. */
+/* Secondary: Stop, Retry, Try a sample PDF and the like, outlined on the surface. */
 button.secondary {
   background: var(--color-surface);
   color: var(--color-text);

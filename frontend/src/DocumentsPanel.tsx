@@ -405,6 +405,7 @@ export default function DocumentsPanel({
           <p>Drop a PDF on this panel or choose one above. Once it is read, ask about it in the chat.</p>
           <button
             type="button"
+            className="secondary"
             onClick={() => void onSample()}
             disabled={!collection || progress !== null}
           >

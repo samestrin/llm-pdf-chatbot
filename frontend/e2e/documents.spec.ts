@@ -175,6 +175,49 @@ test('the empty state offers a sample PDF that uploads and appears in the list',
   expect(api.calls).toContain('POST /api/collections/default/documents')
 })
 
+// Loading the sample is a secondary action, as ocr's "Try a sample": the shell's
+// outlined 42 px secondary button, not the filled primary kept for Ask.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the sample button is the outlined secondary button (${scheme})`, async ({ page, api }) => {
+    api.on('GET', '/api/collections', json([{ id: 1, name: 'default', documents: [] }]))
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.goto('/')
+
+    const button = page.getByRole('button', { name: 'Try a sample PDF' })
+    await expect(button).toBeEnabled()
+    await expect(button).toHaveClass(/\bsecondary\b/)
+    const look = await button.evaluate((el) => {
+      const css = getComputedStyle(el)
+      // Resolve the tokens through an element, so they compare as rgb() like the button.
+      const probe = document.createElement('span')
+      el.parentElement!.append(probe)
+      const token = (name: string) => {
+        probe.style.color = `var(${name})`
+        return getComputedStyle(probe).color
+      }
+      const tokens = {
+        surface: token('--color-surface'),
+        text: token('--color-text'),
+        border_strong: token('--color-border-strong'),
+        primary: token('--color-primary'),
+      }
+      probe.remove()
+      return {
+        height: el.getBoundingClientRect().height,
+        background: css.backgroundColor,
+        color: css.color,
+        border: css.borderTopColor,
+        ...tokens,
+      }
+    })
+    expect(look.height).toBe(42)
+    expect(look.background).toBe(look.surface)
+    expect(look.color).toBe(look.text)
+    expect(look.border).toBe(look.border_strong)
+    expect(look.background).not.toBe(look.primary)
+  })
+}
+
 /** A DataTransfer holding one file, as the browser builds it for a drag from the desktop. */
 function dataTransfer(page: Page, name: string, type: string, bytes: Buffer) {
   return page.evaluateHandle(
