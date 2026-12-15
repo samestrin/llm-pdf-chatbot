@@ -106,7 +106,7 @@ def test_api_guide_has_one_valid_ndjson_example_for_every_chat_event_type():
         "claim": {"type", "text", "document", "page", "chunk_id", "quote"},
         "refusal": {"type", "passages"},
         "error": {"type", "message"},
-        "done": {"type", "mode", "model", "cost"},
+        "done": {"type", "mode", "elapsed_ms", "provider", "model", "cost"},
     }
     for event in events:
         assert set(event) == required_fields[event["type"]]

@@ -46,7 +46,7 @@ The answer is a stream of events, one JSON object per line (NDJSON), in the shap
 - `refusal`: the closest passages, when the question is off topic (in deep mode: every
   sub-question is) or no claim is left to show
 - `error`: message
-- `done`: mode, model, cost
+- `done`: mode, elapsed_ms, provider, model, cost
 
 Every answer ends in exactly one `error` or one `done`. A failed model call, a stream
 that breaks off, or a reply outside the schema ends in `error`, also after claims were
@@ -62,6 +62,7 @@ import math
 import os
 import re
 import secrets
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -288,17 +289,31 @@ def answer_events(
     mode: AnswerMode = "fast",
     history: Iterable[Turn] = (),
     credentials: Credentials | None = None,
+    started_at: float | None = None,
+    provider: str = "Server",
 ) -> Iterator[dict[str, Any]]:
     """The events of the answer to `question` from `passages`; see the module docstring.
 
     `filenames` maps each passage's document id to its file name; `resolve` reads the
     stored page text a citation must resolve to. `history` is sent as it is given.
     `credentials`, when given, are the visitor's: a key or code failure then ends in the
-    shared plain wording (`app.credentials.plain_model_error`).
+    shared plain wording (`app.credentials.plain_model_error`). `started_at` carries the
+    monotonic start of question embedding when retrieval preceded the answer; `provider`
+    is the visitor's preset label, or `Server` for the environment's endpoint.
     """
     try:
         citations = _Citations(resolve)
-        yield from _answer(llm, question, passages, filenames, citations, mode, list(history))
+        yield from _answer(
+            llm,
+            question,
+            passages,
+            filenames,
+            citations,
+            mode,
+            list(history),
+            started_at,
+            provider,
+        )
     except Exception as exc:  # noqa: BLE001 -- any failure must end the answer in an error event.
         yield _error(exc, credentials)
 
@@ -344,12 +359,15 @@ def chat_events(
             if reranker is not None:
                 stack.callback(reranker.close)
             if settings is None:
+                started_at = time.monotonic()
                 found = retrieve(engine, embedder or llm, collection, question, reranker=reranker)
                 filenames = _filenames(engine, {p.document_id for p in found.passages})
         except Exception as exc:  # noqa: BLE001 -- as in `answer_events`.
             yield _error(exc, credentials)
             return
+        provider = credentials.preset.label if credentials else "Server"
         if settings is not None:
+            started_at = time.monotonic()
             yield from _deep_events(
                 engine,
                 collection,
@@ -360,12 +378,14 @@ def chat_events(
                 history,
                 settings,
                 partial(_off_topic, min_similarity, min_keyword_coverage),
+                started_at,
+                provider,
                 credentials,
             )
             return
         if _off_topic(min_similarity, min_keyword_coverage, found):
             yield _refusal(found.passages, filenames)
-            yield _done(mode, _model(llm, mode), None)
+            yield _done(mode, _model(llm, mode), None, elapsed_ms=0, provider=provider)
             return
         resolve = partial(resolve_offset, engine)
         yield from answer_events(
@@ -377,6 +397,8 @@ def chat_events(
             mode=mode,
             history=history,
             credentials=credentials,
+            started_at=started_at,
+            provider=provider,
         )
 
 
@@ -405,6 +427,8 @@ def _deep_events(
     history: list[Turn],
     settings: DeepSettings,
     off_topic: Callable[[Retrieval], bool],
+    started_at: float,
+    provider: str,
     credentials: Credentials | None = None,
 ) -> Iterator[dict[str, Any]]:
     """The events of a deep answer; see the module docstring and `app.deep`."""
@@ -428,11 +452,26 @@ def _deep_events(
         if not answerable:
             yield _refusal(found_passages, filenames)
             # Only the plan was asked for: its cost is the run's.
-            yield _done("deep", planned.model, planned.cost)
+            yield _done(
+                "deep",
+                planned.model,
+                planned.cost,
+                elapsed_ms=_elapsed_ms(started_at),
+                provider=provider,
+            )
             return
         citations = _Citations(partial(resolve_offset, engine))
         yield from _deep_answer(
-            llm, question, found_passages, filenames, citations, history, limits, planned
+            llm,
+            question,
+            found_passages,
+            filenames,
+            citations,
+            history,
+            limits,
+            planned,
+            started_at,
+            provider,
         )
     except Exception as exc:  # noqa: BLE001 -- as in `answer_events`.
         yield _error(exc, credentials)
@@ -447,6 +486,8 @@ def _deep_answer(
     history: list[Turn],
     limits: RunLimits,
     planned: ChatResult,
+    started_at: float,
+    provider: str,
 ) -> Iterator[dict[str, Any]]:
     """The claims of the deep answer, held back until the whole reply has checked out and
     the run is within its limits, then the refusal or done that ends it."""
@@ -472,7 +513,7 @@ def _deep_answer(
         yield _refusal(passages, filenames)
     costs = (planned.cost, result.cost)
     cost = None if None in costs else sum(costs)
-    yield _done("deep", result.model, cost)
+    yield _done("deep", result.model, cost, elapsed_ms=_elapsed_ms(started_at), provider=provider)
 
 
 def _step(
@@ -556,6 +597,8 @@ class DoneEvent(_Event):
 
     type: Literal["done"] = "done"
     mode: AnswerMode
+    elapsed_ms: int
+    provider: str
     model: str
     cost: float | None
 
@@ -580,8 +623,23 @@ class NDJSONResponse(StreamingResponse):
     media_type = "application/x-ndjson"
 
 
-def _done(mode: AnswerMode, model: str, cost: float | None) -> dict[str, Any]:
-    return DoneEvent(mode=mode, model=model, cost=cost).model_dump()
+def _done(
+    mode: AnswerMode,
+    model: str,
+    cost: float | None,
+    *,
+    elapsed_ms: int,
+    provider: str,
+) -> dict[str, Any]:
+    return DoneEvent(
+        mode=mode, elapsed_ms=elapsed_ms, provider=provider, model=model, cost=cost
+    ).model_dump()
+
+
+def _elapsed_ms(started_at: float | None) -> int:
+    if started_at is None:
+        return 0
+    return max(0, int((time.monotonic() - started_at) * 1000))
 
 
 class HistoryTurn(BaseModel):
@@ -659,12 +717,16 @@ def _answer(
     citations: "_Citations",
     mode: AnswerMode,
     history: list[Turn],
+    started_at: float | None,
+    provider: str,
 ) -> Iterator[dict[str, Any]]:
     by_id = {str(p.chunk_id): p for p in passages}
     model = _model(llm, mode)
     cost = None
     shown = 0
     if passages:
+        if started_at is None:
+            started_at = time.monotonic()
         stream = llm.chat_stream(
             build_messages(question, passages, history=history),
             model=ANSWER_MODES[mode],
@@ -694,7 +756,7 @@ def _answer(
         model, cost = result.model, result.cost
     if not shown:
         yield _refusal(passages, filenames)
-    yield _done(mode, model, cost)
+    yield _done(mode, model, cost, elapsed_ms=_elapsed_ms(started_at), provider=provider)
 
 
 def _claim_event(

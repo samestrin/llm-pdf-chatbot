@@ -116,6 +116,12 @@ def test_a_preset_with_no_embedding_model_has_none():
     assert load_presets()["synthetic"].embedding_model is None
 
 
+def test_synthetic_chat_default_is_the_stable_text_alias():
+    model = load_presets()["synthetic"].chat_model
+    assert model == "syn:small:text"
+    assert not model.startswith("hf:")
+
+
 GOOD = {
     "id": "x",
     "label": "X",
@@ -326,7 +332,7 @@ def test_the_key_presets_keep_their_providers_model_names():
     assert models == {
         "openai": ("gpt-5-nano", "text-embedding-3-small"),
         "openrouter": ("qwen/qwen3.7-flash", "thenlper/gte-base"),
-        "synthetic": ("hf:zai-org/GLM-5.3-Flash", None),
+        "synthetic": ("syn:small:text", None),
         "alibaba": ("qwen-flash", "text-embedding-v4"),
     }
     assert not any(name.startswith("demo-") for pair in models.values() for name in pair if name)

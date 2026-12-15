@@ -36,6 +36,7 @@ class FakeServer:
         self.status = 200
         self.body: bytes | list[bytes] = b"{}"
         self.content_type = "application/json"
+        self.response_headers: dict[str, str] = {}
         self.delay = 0.0
         # Sent between the pieces of a body given as a list (a slow stream).
         self.piece_delay = 0.0
@@ -69,6 +70,8 @@ class FakeServer:
                 try:
                     self.send_response(status)
                     self.send_header("Content-Type", content_type)
+                    for name, value in fake.response_headers.items():
+                        self.send_header(name, value)
                     length = sum(len(p) for p in pieces) + fake.missing_bytes
                     self.send_header("Content-Length", str(length))
                     self.end_headers()
@@ -493,6 +496,28 @@ def test_chat_returns_usage_and_model(server):
     assert result.usage == Usage(input_tokens=12, output_tokens=5)
     assert result.usage.total_tokens == 17
     assert result.data is None
+
+
+@pytest.mark.parametrize("streamed", [False, True], ids=["chat", "stream"])
+@pytest.mark.parametrize(
+    "header, expected",
+    [("syn:small:text", "syn:small:text"), (None, "small"), ("  ", "small")],
+    ids=["backing model", "header absent", "header blank"],
+)
+def test_demo_gateway_model_header_or_configured_alias(server, streamed, header, expected):
+    if header is not None:
+        server.response_headers = {"X-Demo-Model": header}
+    client = make_client(server)
+    if streamed:
+        server.stream(sse(delta("hello", finish_reason="stop")))
+        stream = client.chat_stream([])
+        assert list(stream) == ["hello"]
+        result = stream.result
+    else:
+        server.reply(chat_reply("hello"))
+        result = client.chat([])
+
+    assert result.model == expected
 
 
 def test_chat_cost_is_none_without_prices(server):

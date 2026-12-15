@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +10,7 @@ from test_answer import claim, post_chat, stream_json, types
 from test_llm import USAGE, FakeServer, chat_reply, make_client
 from test_retrieval import PAPERS, TopicEmbedder, add_document
 
+import app.answer as answer_module
 from app.answer import ChatEvent
 from app.db import documents, init_db
 from app.deep import (
@@ -154,7 +156,15 @@ def test_deep_mode_cites_both_documents_of_a_comparison(engine, server):
         "report-2024.pdf",
     ]
     assert events[2]["quote"] == REPORT_2023
-    assert events[-1] == {"type": "done", "mode": "deep", "model": "big", "cost": None}
+    assert type(events[-1]["elapsed_ms"]) is int and events[-1]["elapsed_ms"] >= 0
+    assert events[-1] | {"elapsed_ms": 0} == {
+        "type": "done",
+        "mode": "deep",
+        "elapsed_ms": 0,
+        "provider": "Server",
+        "model": "big",
+        "cost": None,
+    }
 
 
 def test_every_line_of_a_deep_answer_is_a_chat_event_of_the_spec(engine, server):
@@ -183,6 +193,24 @@ def test_each_step_is_a_sub_question_and_the_pages_it_retrieved(engine, server):
         assert pages == {(doc_2023, 1), (doc_2024, 1)}
         filenames = {p["document"]["filename"] for p in step["pages"]}
         assert filenames == {"report-2023.pdf", "report-2024.pdf"}
+
+
+def test_deep_done_elapsed_covers_plan_retrieval_and_answer(engine, server, monkeypatch):
+    two_reports(engine)
+    server.responder = deep_model()
+    times = iter([20.0, 20.5])
+    monkeypatch.setattr(answer_module, "time", SimpleNamespace(monotonic=lambda: next(times)))
+
+    _, events = deep(engine, server)
+
+    assert events[-1] == {
+        "type": "done",
+        "mode": "deep",
+        "elapsed_ms": 500,
+        "provider": "Server",
+        "model": "big",
+        "cost": None,
+    }
 
 
 def test_both_calls_ask_the_reasoning_model(engine, server):
@@ -567,7 +595,15 @@ def test_an_off_topic_deep_question_is_refused_without_asking_for_an_answer(engi
     _, events = deep(engine, server, question="What is the capital of France?")
 
     assert types(events) == ["step", "refusal", "done"]
-    assert events[-1] == {"type": "done", "mode": "deep", "model": "big", "cost": None}
+    assert type(events[-1]["elapsed_ms"]) is int and events[-1]["elapsed_ms"] >= 0
+    assert events[-1] | {"elapsed_ms": 0} == {
+        "type": "done",
+        "mode": "deep",
+        "elapsed_ms": 0,
+        "provider": "Server",
+        "model": "big",
+        "cost": None,
+    }
     assert len(server.requests) == 1, "only the plan was asked for"
 
 

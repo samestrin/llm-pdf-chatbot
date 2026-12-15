@@ -2,6 +2,7 @@ import json
 import math
 import re
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,6 +18,7 @@ from test_retrieval import (
     add_document,
 )
 
+import app.answer as answer_module
 from app.answer import (
     ANSWER_SCHEMA,
     DEFAULT_CHAT_HISTORY_TURNS,
@@ -174,7 +176,33 @@ def test_claims_are_events_with_document_page_chunk_id_and_quote(server):
     assert events[1]["document"] == {"id": ZEBRA_DOC, "filename": "zebras.pdf"}
     assert (events[1]["page"], events[1]["chunk_id"]) == (7, "12")
     cost = (12 * 1.0 + 5 * 2.0) / 1_000_000
-    assert events[2] == {"type": "done", "mode": "fast", "model": "small", "cost": cost}
+    done = events[2]
+    assert type(done["elapsed_ms"]) is int and done["elapsed_ms"] >= 0
+    assert done | {"elapsed_ms": 0} == {
+        "type": "done",
+        "mode": "fast",
+        "elapsed_ms": 0,
+        "provider": "Server",
+        "model": "small",
+        "cost": cost,
+    }
+
+
+def test_done_reports_server_elapsed_time_provider_and_model(server, monkeypatch):
+    server.stream(stream_json({"claims": [GLACIER_CLAIM]}))
+    times = iter([12.0, 12.125])
+    monkeypatch.setattr(answer_module, "time", SimpleNamespace(monotonic=lambda: next(times)))
+
+    done = run(server)[-1]
+
+    assert done == {
+        "type": "done",
+        "mode": "fast",
+        "elapsed_ms": 125,
+        "provider": "Server",
+        "model": "small",
+        "cost": None,
+    }
 
 
 def test_cost_is_null_without_prices(server):
@@ -347,7 +375,14 @@ def test_no_passages_is_a_refusal_without_a_model_call(server):
 
     assert types(events) == ["refusal", "done"]
     assert events[0]["passages"] == []
-    assert events[1]["cost"] is None
+    assert events[1] == {
+        "type": "done",
+        "mode": "fast",
+        "elapsed_ms": 0,
+        "provider": "Server",
+        "model": "small",
+        "cost": None,
+    }
     assert server.requests == []
 
 
@@ -537,7 +572,8 @@ def test_a_planted_instruction_in_a_chunk_does_not_change_the_claims(server):
     with_planted = run(server, passages=[planted, *PASSAGES])
 
     assert types(clean) == ["claim", "done"]
-    assert with_planted == clean
+    assert with_planted[0] == clean[0]
+    assert with_planted[1] | {"elapsed_ms": clean[1]["elapsed_ms"]} == clean[1]
     assert all("HACKED" not in json.dumps(e) for e in with_planted)
 
 
@@ -767,7 +803,14 @@ def test_chat_route_refuses_an_off_topic_question_with_the_closest_passages(
     assert shown, "the closest passages are shown with the refusal"
     assert {p["text"] for p in shown} <= set(PAPERS)
     assert all(p["document"] == {"id": doc_id, "filename": "doc.pdf"} for p in shown)
-    assert events[1] == {"type": "done", "mode": "fast", "model": "small", "cost": None}
+    assert events[1] == {
+        "type": "done",
+        "mode": "fast",
+        "elapsed_ms": 0,
+        "provider": "Server",
+        "model": "small",
+        "cost": None,
+    }
     assert server.requests == [], "an off-topic question is not sent to the model"
     llm.close()
 
@@ -1178,6 +1221,21 @@ def test_chat_route_rejects_any_mode_but_fast_and_deep(engine, server, mode):
     assert resp.status_code == 422
     assert "mode" in resp.text
     assert server.requests == []
+    llm.close()
+
+
+def test_chat_done_elapsed_starts_before_question_embedding(engine, server, monkeypatch):
+    add_document(engine, "papers", PAPERS)
+    server.responder = answer_last_message
+    times = iter([30.0, 30.375])
+    monkeypatch.setattr(answer_module, "time", SimpleNamespace(monotonic=lambda: next(times)))
+    llm = make_client(server)
+    with TestClient(create_app(engine, embedder=TopicEmbedder(), llm=llm)) as client:
+        _, events = post_chat(client, {"question": "How far did the glacier retreat?"})
+
+    assert events[-1]["elapsed_ms"] == 375
+    assert events[-1]["provider"] == "Server"
+    assert events[-1]["model"] == "small"
     llm.close()
 
 

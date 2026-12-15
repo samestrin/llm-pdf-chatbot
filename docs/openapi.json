@@ -1083,6 +1083,14 @@
             ],
             "title": "Mode"
           },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
           "model": {
             "type": "string",
             "title": "Model"
@@ -1104,6 +1112,8 @@
         "required": [
           "type",
           "mode",
+          "elapsed_ms",
+          "provider",
           "model",
           "cost"
         ],

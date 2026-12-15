@@ -101,8 +101,9 @@ class Usage:
 
 @dataclass(frozen=True)
 class ChatResult:
-    """A whole reply. `usage` is `None` when the endpoint did not report it, and
-    `cost` is `None` when usage or prices are missing; neither is ever a stand-in 0."""
+    """A whole reply. `model` is the gateway's `X-Demo-Model` when present, else the
+    configured alias. `usage` is `None` when the endpoint did not report it, and `cost`
+    is `None` when usage or prices are missing; neither is ever a stand-in 0."""
 
     text: str
     model: str
@@ -224,7 +225,7 @@ class LLMClient:
         With `json_schema` the reply is asked for as JSON and parsed into `data`.
         """
         name = self._model_name(model)
-        body = self._send_chat(
+        body, response_model = self._send_chat(
             lambda payload: self._post("chat/completions", payload),
             {"model": name, "messages": messages},
             json_schema,
@@ -239,7 +240,7 @@ class LLMClient:
             raise LLMResponseError(f"chat reply was cut off (finish_reason {reason!r})")
         if not isinstance(content, str) or not content.strip():
             raise LLMResponseError("chat response content is empty")
-        return self._result(content, model, body.get("usage"), json_schema)
+        return self._result(content, model, body.get("usage"), json_schema, response_model)
 
     def chat_stream(
         self,
@@ -268,6 +269,7 @@ class LLMClient:
             "stream_options": {"include_usage": True},
         }
         resp = self._send_chat(self._open_stream, payload, json_schema)
+        response_model = resp.headers.get("X-Demo-Model", "").strip() or None
         parts: list[str] = []
         usage: Any = None
         reason: Any = None
@@ -311,7 +313,7 @@ class LLMClient:
         text = "".join(parts)
         if not text.strip():
             raise LLMStreamError("streamed reply is empty")
-        yield self._result(text, model, usage, json_schema)
+        yield self._result(text, model, usage, json_schema, response_model)
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         """Return one vector per text, in input order, or raise an `LLMError`."""
@@ -320,7 +322,7 @@ class LLMClient:
         if self.config.embedding_model is None:
             raise NoEmbeddingModelError()
 
-        body = self._post("embeddings", {"model": self.config.embedding_model, "input": texts})
+        body, _ = self._post("embeddings", {"model": self.config.embedding_model, "input": texts})
         data = body.get("data") if isinstance(body, dict) else None
         if not isinstance(data, list) or len(data) != len(texts):
             raise LLMResponseError(f"embedding response does not hold {len(texts)} vectors")
@@ -384,7 +386,12 @@ class LLMClient:
         return reply
 
     def _result(
-        self, text: str, model: ChatModel, raw_usage: Any, json_schema: Mapping[str, Any] | None
+        self,
+        text: str,
+        model: ChatModel,
+        raw_usage: Any,
+        json_schema: Mapping[str, Any] | None,
+        response_model: str | None,
     ) -> ChatResult:
         usage = _usage(raw_usage)
         cost = None
@@ -398,7 +405,7 @@ class LLMClient:
             cost = (usage.input_tokens * price_in + usage.output_tokens * price_out) / 1_000_000
         return ChatResult(
             text=text,
-            model=self._model_name(model),
+            model=response_model or self._model_name(model),
             usage=usage,
             cost=cost,
             data=_parse_json(text) if json_schema is not None else None,
@@ -425,7 +432,7 @@ class LLMClient:
             raise LLMHTTPError(resp.status_code, self._redact(body))
         return resp
 
-    def _post(self, path: str, payload: dict[str, Any]) -> Any:
+    def _post(self, path: str, payload: dict[str, Any]) -> tuple[Any, str | None]:
         try:
             resp = self._http.post(path, json=payload)
         except httpx.TimeoutException as exc:
@@ -440,9 +447,11 @@ class LLMClient:
         if not resp.content.strip():
             raise LLMResponseError("model endpoint returned an empty body")
         try:
-            return resp.json()
+            body = resp.json()
         except ValueError as exc:
             raise LLMResponseError("model endpoint returned a body that is not JSON") from exc
+        response_model = resp.headers.get("X-Demo-Model", "").strip() or None
+        return body, response_model
 
 
 class ChatStream:
