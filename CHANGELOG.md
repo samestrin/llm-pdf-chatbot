@@ -26,6 +26,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Fixed
 
+- **Try a sample PDF** in the empty documents panel is now the shared demo shell's outlined 42 px secondary button, as in the PDF OCR demo's **Try a sample**, in light and dark; it was the filled primary button, which stays for the main action (**Ask**). The phone **Menu** button already had the accessible name "Menu"; a browser test at phone width checks it.
 - At phone widths the empty Chat state is no longer covered by the ask form: before the first answer the form stays in the panel's normal flow and reaches the panel bottom. Once a conversation has answers, the form still stays at the bottom of the screen while earlier answers scroll. Desktop layout is unchanged.
 - The demo key panel remembers one key per provider: switching the provider no longer forgets the demo code (or another provider's key). The browser now stores `{preset, keys, remember}` — each provider's key under its own id, in local storage with "remember on this device" and session storage without — and switching back to a provider shows its saved key again. A key is still sent only with its own preset's headers (`X-Demo-Code` for the demo, `X-Model-Key` otherwise), Clear still wipes every stored key from both stores, and a key saved by an older version is kept under its old provider on first load.
 
