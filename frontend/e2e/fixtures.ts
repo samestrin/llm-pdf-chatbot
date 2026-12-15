@@ -32,7 +32,8 @@ export interface ApiMock {
 }
 
 // Every test gets every `/api/**` request from the page answered by a route
-// fixture: `GET /api/health` and `GET /api/collections` (empty) by default, the rest by `api.on(...)`. A request
+// fixture: `GET /api/health`, `GET /api/collections` (empty), `GET /api/presets` (no demo)
+// and `POST /api/models` (502) by default, the rest by `api.on(...)`. A request
 // with no mock gets a 501 and fails the test, so no test ever reaches a backend.
 export const test = base.extend<{ api: ApiMock }>({
   api: [
@@ -40,6 +41,9 @@ export const test = base.extend<{ api: ApiMock }>({
       const handlers = new Map<string, MockHandler>([
         ['GET /api/health', json({ status: 'ok' })],
         ['GET /api/collections', json([])],
+        // A key typed into the demo's key panel asks for the provider's model list; no
+        // list unless a test gives one, so the page shows its free-text model field.
+        ['POST /api/models', json({ detail: 'model_list_unavailable' }, 502)],
         // Not a public demo unless a test says so: no key panel, no notice.
         [
           'GET /api/presets',

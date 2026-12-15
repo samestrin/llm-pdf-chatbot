@@ -3,6 +3,7 @@ import {
   deleteDocument,
   getPresets,
   listCollections,
+  listModels,
   streamChat,
   uploadDocument,
   type ChatEvent,
@@ -233,6 +234,27 @@ describe('streamChat', () => {
     expect(String(init?.body)).not.toContain('sk-k')
   })
 
+  it('sends a typed model as X-Model-Name with the visitor’s key', async () => {
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(new Response(streamOf('{"type":"done","mode":"fast","model":"m","cost":null}\n'))),
+    )
+    vi.stubGlobal('fetch', fetch)
+    await collect(
+      streamChat('c', 'q', undefined, 'fast', {
+        preset: 'synthetic',
+        secret: 'sk-k',
+        model: 'syn:large:text',
+      }),
+    )
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({
+      'Content-Type': 'application/json',
+      'X-Model-Preset': 'synthetic',
+      'X-Model-Key': 'sk-k',
+      'X-Model-Name': 'syn:large:text',
+    })
+    expect(String(fetch.mock.calls[0][1]?.body)).not.toContain('syn:large:text')
+  })
+
   it('sends a demo code as X-Demo-Code, never as X-Model-Key', async () => {
     const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
       Promise.resolve(new Response(streamOf('{"type":"done","mode":"fast","model":"m","cost":null}\n'))),
@@ -244,6 +266,47 @@ describe('streamChat', () => {
       'X-Model-Preset': 'demo',
       'X-Demo-Code': 'code-1',
     })
+  })
+})
+
+describe('listModels', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const body = {
+    default: 'syn:small:text',
+    models: [{ id: 'syn:small:text' }, { id: 'syn:large:text' }],
+    note: null,
+  }
+
+  it('posts the preset and key as headers to /api/models and returns the list', async () => {
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(Response.json(body)),
+    )
+    vi.stubGlobal('fetch', fetch)
+    expect(await listModels({ preset: 'synthetic', secret: 'sk-k' })).toEqual({
+      default: 'syn:small:text',
+      models: ['syn:small:text', 'syn:large:text'],
+      note: null,
+    })
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe('/api/models')
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toEqual({ 'X-Model-Preset': 'synthetic', 'X-Model-Key': 'sk-k' })
+    expect(init?.body).toBeUndefined()
+  })
+
+  it('throws the detail when the provider list cannot be read', async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(Response.json({ detail: 'model_list_unavailable' }, { status: 502 })),
+    )
+    await expect(listModels({ preset: 'synthetic', secret: 'sk-k' })).rejects.toThrow(
+      'model_list_unavailable',
+    )
+  })
+
+  it('throws on an answer that is not a model list', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json({})))
+    await expect(listModels({ preset: 'synthetic', secret: 'sk-k' })).rejects.toThrow()
   })
 })
 

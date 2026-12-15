@@ -77,6 +77,40 @@ export interface PresetList {
   presets: Preset[]
 }
 
+/** A preset's text models from `POST /models`, the default first. */
+export interface ModelList {
+  default: string
+  models: string[]
+  /** `text output not checked` when the provider's list carries no modality data. */
+  note: string | null
+}
+
+/** Ask the server for the preset's model list with the visitor's key (headers only);
+ * the server calls the provider, never the browser. Throws the detail on failure. */
+export async function listModels(
+  credentials: ModelCredentials,
+  signal?: AbortSignal,
+): Promise<ModelList> {
+  const { preset, secret } = credentials
+  const res = await fetch(`${API_BASE}/models`, {
+    method: 'POST',
+    headers: modelHeaders({ preset, secret }),
+    signal,
+  })
+  if (!res.ok) throw new Error(await errorDetail(res))
+  const body = await res.json()
+  if (typeof body?.default !== 'string' || !Array.isArray(body.models)) {
+    throw new Error('malformed model list')
+  }
+  return {
+    default: body.default,
+    models: body.models
+      .map((m: { id?: unknown }) => m?.id)
+      .filter((id: unknown): id is string => typeof id === 'string' && id !== ''),
+    note: typeof body.note === 'string' ? body.note : null,
+  }
+}
+
 export async function getPresets(signal?: AbortSignal): Promise<PresetList> {
   const res = await fetch(`${API_BASE}/presets`, { signal })
   if (!res.ok) throw new Error(await errorDetail(res))
@@ -210,6 +244,10 @@ export interface StepEvent {
 export interface DoneEvent {
   type: 'done'
   mode: string
+  /** Server-measured time of the model calls; older backends do not send it. */
+  elapsed_ms?: number
+  /** The preset label, `Demo code` for a demo code; older backends do not send it. */
+  provider?: string
   model: string
   cost: number | null
 }

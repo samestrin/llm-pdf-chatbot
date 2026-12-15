@@ -219,6 +219,57 @@ test('the key travels only in request headers, never in the URL or body', async 
   expect(stores.local).toBeNull()
 })
 
+test('the model list marks the default, and a typed model goes out as X-Model-Name', async ({
+  page,
+  api,
+}) => {
+  let headers: Record<string, string> = {}
+  api.on(
+    'POST',
+    '/api/models',
+    json({ default: 'gpt-5-nano', models: [{ id: 'gpt-5-nano' }, { id: 'gpt-5' }], note: null }),
+  )
+  api.on('POST', '/api/collections/default/chat', (route) => {
+    headers = route.request().headers()
+    return route.fulfill({
+      headers: { 'Content-Type': 'application/x-ndjson' },
+      body:
+        JSON.stringify({
+          type: 'done',
+          mode: 'fast',
+          elapsed_ms: 9000,
+          provider: 'OpenAI',
+          model: 'gpt-5-mini',
+          cost: 0.0004,
+        }) + '\n',
+    })
+  })
+  await page.goto('/')
+  await saveKey(page, 'OpenAI', KEY)
+  const list = page.getByLabel('Model', { exact: true })
+  await expect(list).toHaveValue('gpt-5-nano')
+  await expect(list.locator('option')).toHaveText(['gpt-5-nano (recommended)', 'gpt-5'])
+  await page.getByLabel('Other model').fill('gpt-5-mini')
+  await ask(page, 'How long is the lease?')
+  await expect(page.getByLabel('Answer details')).toHaveText(
+    'Answered in 9.0 s · OpenAI · gpt-5-mini · $0.0004',
+  )
+  expect(headers['x-model-name']).toBe('gpt-5-mini')
+  expect(JSON.stringify(await stored(page))).not.toContain('gpt-5-mini')
+})
+
+test('without a model list the free-text field stands alone, and a code shows no picker', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await saveKey(page, 'OpenAI', KEY)
+  await expect(page.getByLabel('Other model')).toBeVisible()
+  await expect(page.getByLabel('Model', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(/so answers use gpt-5-nano \(recommended\)/)).toBeVisible()
+  await saveKey(page, 'Demo code', 'demo-code-123')
+  await expect(page.getByLabel('Other model')).toHaveCount(0)
+})
+
 test('a demo code goes as X-Demo-Code, never as X-Model-Key', async ({ page, api }) => {
   let headers: Record<string, string> = {}
   api.on('POST', '/api/collections/default/chat', (route) => {
