@@ -75,6 +75,24 @@
               "title": "X-Demo-Code"
             },
             "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
           }
         ],
         "requestBody": {
@@ -201,6 +219,24 @@
               "title": "X-Demo-Code"
             },
             "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
           }
         ],
         "responses": {
@@ -288,6 +324,24 @@
               "title": "X-Demo-Code"
             },
             "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
           }
         ],
         "responses": {
@@ -387,6 +441,24 @@
               "title": "X-Demo-Code"
             },
             "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
           }
         ],
         "responses": {
@@ -501,6 +573,24 @@
               "title": "X-Demo-Code"
             },
             "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
           }
         ],
         "responses": {
@@ -597,6 +687,24 @@
               "title": "X-Demo-Code"
             },
             "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
           }
         ],
         "responses": {
@@ -706,6 +814,24 @@
               "title": "X-Demo-Code"
             },
             "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
           }
         ],
         "responses": {
@@ -824,6 +950,24 @@
               "title": "X-Demo-Code"
             },
             "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
           }
         ],
         "requestBody": {
@@ -848,6 +992,16 @@
               }
             }
           },
+          "400": {
+            "description": "A bad model-header combination; `model_not_allowed_with_code` when a demo code carries `X-Model-Name`; or `model_not_listed: <model> is not in <Provider>'s model list`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "404": {
             "description": "`collection not found`: in a public demo, not this session's",
             "content": {
@@ -867,6 +1021,124 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "`model_list_unavailable`: a custom model's provider list could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/models": {
+      "post": {
+        "summary": "List the preset's chat models",
+        "operationId": "list_models_models_post",
+        "parameters": [
+          {
+            "name": "x-model-preset",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A preset id from `GET /presets`; `demo` with `X-Demo-Code`.",
+              "title": "X-Model-Preset"
+            },
+            "description": "A preset id from `GET /presets`; `demo` with `X-Demo-Code`."
+          },
+          {
+            "name": "x-model-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The visitor's own key for the preset; never stored or logged.",
+              "title": "X-Model-Key"
+            },
+            "description": "The visitor's own key for the preset; never stored or logged."
+          },
+          {
+            "name": "x-demo-code",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A demo code, sent to the demo gateway; never stored or logged.",
+              "title": "X-Demo-Code"
+            },
+            "description": "A demo code, sent to the demo gateway; never stored or logged."
+          },
+          {
+            "name": "x-model-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A listed chat model; requires `X-Model-Key`, never a demo code.",
+              "title": "X-Model-Name"
+            },
+            "description": "A listed chat model; requires `X-Model-Key`, never a demo code."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad credentials, or `model_not_allowed_with_code` for a demo code"
+          },
+          "502": {
+            "description": "`model_list_unavailable`: the provider's list could not be read"
           },
           "422": {
             "description": "Validation Error",
@@ -1187,6 +1459,56 @@
           "answer"
         ],
         "title": "HistoryTurn"
+      },
+      "ListedModel": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Model id to send in `X-Model-Name`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ListedModel"
+      },
+      "ModelListResponse": {
+        "properties": {
+          "default": {
+            "type": "string",
+            "title": "Default",
+            "description": "The preset's default and recommended chat model"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ListedModel"
+            },
+            "type": "array",
+            "title": "Models",
+            "description": "Text-output models sorted by id, with the default first even when unlisted"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "`text output not checked` when the provider gives no output modalities"
+          }
+        },
+        "type": "object",
+        "required": [
+          "default",
+          "models",
+          "note"
+        ],
+        "title": "ModelListResponse"
       },
       "PresetInfo": {
         "properties": {

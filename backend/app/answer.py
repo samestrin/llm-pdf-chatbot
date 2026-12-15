@@ -103,6 +103,7 @@ from app.llm import (
     LLMTimeoutError,
     public_demo,
 )
+from app.models import validate_model_choice
 from app.pages import resolve_offset
 from app.retrieval import (
     Passage,
@@ -334,8 +335,9 @@ def chat_events(
     """Retrieve from the collection (an id, or the shared owner's name; see `retrieve`),
     then answer with the last `CHAT_HISTORY_TURNS` turns
     of `history`. With `credentials`, one client for the visitor's preset and key embeds the
-    question and answers it, in both modes on the preset's chat model. Otherwise, without
-    `llm`, a model client comes from the environment; a missing setting is an error event.
+    question and answers it, in both modes on the checked choice or preset's chat model.
+    Otherwise, without `llm`, a model client comes from the environment; a missing setting is an
+    error event.
     With `server_embedding` (a public demo) the server embeds the question, counted against
     `session`'s cap, and the visitor's key only answers it.
     The rerank endpoint comes from the environment, except in a public demo, which has none."""
@@ -671,12 +673,20 @@ class ChatRequest(BaseModel):
             "description": "One JSON event per line; each line is a `ChatEvent`",
             "model": ChatEvent,
         },
+        400: json_error_response(
+            "A bad model-header combination; `model_not_allowed_with_code` when a demo code "
+            "carries `X-Model-Name`; or `model_not_listed: <model> is not in <Provider>'s "
+            "model list`"
+        ),
         404: json_error_response("`collection not found`: in a public demo, not this session's"),
         409: json_error_response(
             "The collection was embedded with another preset or embedding model: `This "
             "collection was embedded with <model>; switch back to <preset> to ask about it`, "
             "or in a public demo `...; this server embeds with <model>, so it cannot ask "
             "about it`"
+        ),
+        502: json_error_response(
+            "`model_list_unavailable`: a custom model's provider list could not be read"
         ),
     },
 )
@@ -686,6 +696,7 @@ def chat(
     request: Request,
     credentials: Annotated[Credentials | None, Depends(request_credentials)],
 ) -> NDJSONResponse:
+    validate_model_choice(credentials)
     state = request.app.state
     with state.engine.connect() as conn:
         found = find_collection(conn, current_session(request), collection)

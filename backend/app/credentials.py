@@ -48,6 +48,7 @@ class Credentials:
     preset: Preset
     # The visitor's key, or the demo code for the demo preset.
     secret: str = field(repr=False)
+    model_name: str | None = None
 
 
 def load_presets(path: Path = PRESETS_FILE) -> dict[str, Preset]:
@@ -125,14 +126,23 @@ def request_credentials(
         str | None,
         Header(description="A demo code, sent to the demo gateway; never stored or logged."),
     ] = None,
+    x_model_name: Annotated[
+        str | None,
+        Header(description="A listed chat model; requires `X-Model-Key`, never a demo code."),
+    ] = None,
 ) -> Credentials | None:
     """The request's credentials, or `None` when it sends none. A bad combination is a 400
     whose detail names headers only, never a value: a visitor may paste a key anywhere."""
     preset_id = (x_model_preset or "").strip() or None
     key = (x_model_key or "").strip() or None
     code = (x_demo_code or "").strip() or None
+    model_name = (x_model_name or "").strip() or None
     presets: dict[str, Preset] = getattr(request.app.state, "presets", PRESETS)
 
+    if model_name and code:
+        raise _bad("model_not_allowed_with_code")
+    if model_name and not key:
+        raise _bad("X-Model-Name requires X-Model-Key")
     if key and code:
         raise _bad("send X-Model-Key or X-Demo-Code, not both")
     if code:
@@ -155,7 +165,7 @@ def request_credentials(
         raise _bad("X-Model-Key is required with X-Model-Preset")
     if not SECRET.fullmatch(key):
         raise _bad("X-Model-Key is not a valid key")
-    return Credentials(presets[preset_id], key)
+    return Credentials(presets[preset_id], key, model_name)
 
 
 def _bad(detail: str) -> HTTPException:
@@ -196,17 +206,18 @@ def _base_url(preset: Preset) -> str | None:
 
 def client_for(credentials: Credentials, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> LLMClient:
     """A model client for this request's preset and key; the caller closes it. Nothing in it
-    comes from the `LLM_*` settings. Both chat roles use the preset's one chat model."""
+    comes from the `LLM_*` settings. Both chat roles use the checked choice or the default."""
     preset = credentials.preset
     base_url = _base_url(preset)
     if base_url is None:
         raise HTTPException(status_code=503, detail="demo codes are not available here")
+    chat_model = credentials.model_name or preset.chat_model
     return LLMClient(
         LLMConfig(
             base_url=base_url,
             api_key=credentials.secret,
-            fast_model=preset.chat_model,
-            reasoning_model=preset.chat_model,
+            fast_model=chat_model,
+            reasoning_model=chat_model,
             embedding_model=preset.embedding_model,
             timeout=timeout,
         )

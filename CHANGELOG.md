@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Visitors using their own provider key can list text-capable chat models through `POST /models` and choose one with `X-Model-Name`; the server validates the choice before answering, keeps the collection's embedding model unchanged, and refuses demo-code, unlisted-model and unavailable-list cases without exposing the key.
+
 ### Changed
 
 - Chat `done` events now include the server-measured answer time (`elapsed_ms`) and preset label (`provider`); demo-code answers report the gateway's backing model from `X-Demo-Model`, falling back to the configured alias. Synthetic's default chat model is the stable `syn:small:text` alias.
