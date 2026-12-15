@@ -17,6 +17,7 @@ Every collection, document and chat route accepts the visitor's model credential
 | `X-Model-Preset` | A preset id from `GET /presets` (`openai`, `openrouter`, `synthetic`, `alibaba` or `demo`). Required with `X-Model-Key`; optional with `X-Demo-Code`, which implies `demo`. |
 | `X-Model-Key` | The visitor's own key for that preset. It is sent to the preset's provider for that request only: never stored in a row or a file, and never written to a log line or an error body. |
 | `X-Demo-Code` | A demo code for the `demo` preset. The app sends it to `DEMO_GATEWAY_URL` as the API key; it is handled like a key. |
+| `X-Model-Name` | A text-output chat model id for the preset, from `POST /models` (see [The model list and the chosen model](#the-model-list-and-the-chosen-model)). Requires `X-Model-Key`; never sent with `X-Demo-Code`. |
 
 A request with none of these headers uses the server's `LLM_*` endpoint, as in the single shared mode. With `PUBLIC_DEMO=true` the server's endpoint is not used for a visitor's chat: a question without credentials fails with `PUBLIC_DEMO is on: a model call needs a demo code or a preset key` in the chat stream's `error` event.
 
@@ -39,6 +40,29 @@ A bad header combination is a 400 whose detail names headers, never a value: `X-
 ```
 
 Outside a public demo `public_demo` is `false`, and `upload_ttl_minutes` and `embedding_model` are `null`. The page's key panel, the notice and what is stored in the browser are described in [Configuration](configuration.md#sessions-in-a-public-demo).
+
+### The model list and the chosen model
+
+A visitor with their own key — `X-Model-Preset` and `X-Model-Key`, never a demo code — can list the preset's text-capable chat models and choose one. `POST /models` reads the provider's model list with the request's key and answers with the preset's default first, then every text-output id sorted by it; `note` is `"text output not checked"` when the provider gives no output modalities, so an id that cannot answer text may still be in the list:
+
+```json
+{
+  "default": "syn:small:text",
+  "models": [{"id": "syn:small:text"}, {"id": "syn:large:text"}],
+  "note": "text output not checked"
+}
+```
+
+The page's **Model** list under the key panel comes from this route, and the **Other model** field sends a typed id the same way. A choice travels as the `X-Model-Name` header on the chat request, is kept for the visit only and is never stored; the collection's embedding model is not affected by it.
+
+The chat route checks the choice before any model work. A choice equal to the preset's default is always allowed and never reads the list; any other id is checked against the provider's list. The refusals:
+
+| Detail | Status | When |
+| --- | --- | --- |
+| `model_not_allowed_with_code` | 400 | A demo code carries `X-Model-Name`, or `POST /models` is asked with a demo code. No picker is shown for a demo code. |
+| `X-Model-Name requires X-Model-Key` | 400 | A model choice without a key; one of the bad header combinations above. |
+| `model_not_listed: <model> is not in <Provider>'s model list` | 400 | An `X-Model-Name` other than the preset's default that the provider's list does not hold. |
+| `model_list_unavailable` | 502 | The provider's list could not be read: a connection error, a non-200 answer or an unexpected body. From `POST /models` and from the check of a custom model on chat. |
 
 ### Rejections in a public demo
 

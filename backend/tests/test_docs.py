@@ -113,6 +113,23 @@ def test_api_guide_has_one_valid_ndjson_example_for_every_chat_event_type():
         assert set(event) == required_fields[event["type"]]
 
 
+def test_api_guide_names_the_model_list_the_choice_and_the_answer_details():
+    # Epic 6.2 T4: the guide must keep naming the picker's API and the answer's detail fields,
+    # or the page's Model list, Other model field and details line lose their documentation.
+    guide = (REPO / "docs" / "api.md").read_text()
+    required = [
+        "X-Model-Name",
+        "POST /models",
+        "elapsed_ms",
+        "provider",
+        "model_not_listed",
+        "model_not_allowed_with_code",
+        "model_list_unavailable",
+    ]
+    missing = [text for text in required if text not in guide]
+    assert not missing, missing
+
+
 def test_readme_points_to_the_short_api_guide():
     readme = (REPO / "README.md").read_text()
     assert "Every endpoint, its fields and the event shapes are in" not in readme
