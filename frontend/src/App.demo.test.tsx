@@ -73,6 +73,14 @@ function stubDemoFetch(options?: { chat?: () => Response; collections?: unknown[
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>((url) => {
     if (url === '/api/presets') return Promise.resolve(Response.json(PRESETS))
     if (url === '/api/health') return Promise.resolve(Response.json({ status: 'ok' }))
+    if (url === '/api/models')
+      return Promise.resolve(
+        Response.json({
+          default: 'gpt-5-nano',
+          models: [{ id: 'gpt-5-nano' }, { id: 'gpt-5' }],
+          note: 'text output not checked',
+        }),
+      )
     if (url === '/api/collections')
       return Promise.resolve(Response.json(options?.collections ?? COLLECTIONS))
     if (url.endsWith('/chat'))
@@ -164,6 +172,26 @@ describe('App in a public demo', () => {
       openai: 'sk-visitor-key',
     })
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('sends the model picked under the key panel as X-Model-Name, and never stores it', async () => {
+    const fetch = stubDemoFetch()
+    render(<App />)
+    await screen.findByRole('region', { name: 'Model access' })
+    saveKey('openai', 'sk-visitor-key')
+    expect(await screen.findByLabelText('Model')).toHaveValue('gpt-5-nano')
+    fireEvent.change(screen.getByLabelText('Other model'), { target: { value: 'gpt-5-mini' } })
+    ask('How long is the lease?')
+    await vi.waitFor(() => expect(chatCalls(fetch)).toHaveLength(1))
+    const [, init] = chatCalls(fetch)[0] as [string, RequestInit]
+    expect(init.headers).toEqual({
+      'Content-Type': 'application/json',
+      'X-Model-Preset': 'openai',
+      'X-Model-Key': 'sk-visitor-key',
+      'X-Model-Name': 'gpt-5-mini',
+    })
+    expect(sessionStorage.getItem(STORAGE_KEY)).not.toContain('gpt-5-mini')
+    expect(localStorage.getItem(STORAGE_KEY) ?? '').not.toContain('gpt-5-mini')
   })
 
   it('remembers the key in local storage only when the box is ticked, and reloads it', async () => {

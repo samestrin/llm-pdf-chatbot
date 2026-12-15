@@ -8,6 +8,9 @@ export interface ModelCredentials {
   /** A preset id from `GET /presets`; `demo` means the secret is a demo code. */
   preset: string
   secret: string
+  /** The visitor's chosen chat model, sent as `X-Model-Name` with a key only; held for
+   * the session in the page's state, never stored. */
+  model?: string | null
 }
 
 /** The last chosen preset and each preset's own key or demo code. */
@@ -85,9 +88,16 @@ export function activeCredentials(stored: StoredCredentials | null): ModelCreden
   return stored && secret ? { preset: stored.preset, secret } : null
 }
 
-/** The request headers for a model call: the secret is a header value, nothing else. */
+/** The request headers for a model call: the secret is a header value, nothing else.
+ * A chosen model goes as `X-Model-Name` with a key only; a demo code keeps the server's. */
 export function modelHeaders(credentials: ModelCredentials): Record<string, string> {
-  return credentials.preset === 'demo'
-    ? { 'X-Model-Preset': 'demo', 'X-Demo-Code': credentials.secret }
-    : { 'X-Model-Preset': credentials.preset, 'X-Model-Key': credentials.secret }
+  if (credentials.preset === 'demo') {
+    return { 'X-Model-Preset': 'demo', 'X-Demo-Code': credentials.secret }
+  }
+  const headers: Record<string, string> = {
+    'X-Model-Preset': credentials.preset,
+    'X-Model-Key': credentials.secret,
+  }
+  if (credentials.model) headers['X-Model-Name'] = credentials.model
+  return headers
 }

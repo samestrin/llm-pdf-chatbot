@@ -72,6 +72,8 @@ export default function App() {
   // does not answer it (then the page works as it always did, without credentials).
   const [presetList, setPresetList] = useState<PresetList | null>(null)
   const [creds, setCreds] = useState<StoredCredentials | null>(() => loadCredentials())
+  // The chat model the visitor picked under the key panel: this visit only, never stored.
+  const [chatModel, setChatModel] = useState<string | null>(null)
   // The key panel's field: with no key, asking or uploading sends the visitor there.
   const keyField = useRef<HTMLInputElement>(null)
   // The open PDF viewer, and the control that opened it, so closing puts focus back there.
@@ -90,6 +92,8 @@ export default function App() {
   const demo = presetList?.public_demo === true
   // Only the active preset's own key goes to a model call, never another preset's.
   const credentials = activeCredentials(creds)
+  // Only answers use the picked model; uploads embed with the server's model.
+  const chatCredentials = credentials && { ...credentials, model: chatModel }
   // Scroll the whole open panel into view, its notice first, then focus the field.
   const toKeyField = useCallback(() => {
     const field = keyField.current
@@ -211,6 +215,7 @@ export default function App() {
               onSave={onSaveKey}
               onClear={onClearKey}
               fieldRef={keyField}
+              onModelChange={setChatModel}
             />
           )}
           {/* Only a backend that is down is worth a word; a healthy one says nothing. */}
@@ -238,7 +243,9 @@ export default function App() {
                 loading={collections === null && !loadFailed}
                 empty={collections !== null && collections.every((c) => c.documents.length === 0)}
                 ingesting={ingesting}
-                modelAccess={demo ? { credentials, onMissing: toKeyField } : undefined}
+                modelAccess={
+                  demo ? { credentials: chatCredentials, onMissing: toKeyField } : undefined
+                }
                 suggestions={suggestions}
                 onOpen={openViewer}
                 viewer={

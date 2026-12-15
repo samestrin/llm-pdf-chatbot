@@ -599,7 +599,8 @@ label {
 }
 
 .key-row select,
-.key-row input[type='password'] {
+.key-row input[type='password'],
+.key-row input[type='text'] {
   min-height: var(--control-height);
 }
 
@@ -624,6 +625,12 @@ label {
   .key-secret {
     flex: 1;
     min-width: 260px;
+  }
+
+  .key-model,
+  .key-other-model {
+    flex: 1;
+    min-width: 220px;
   }
 }
 
