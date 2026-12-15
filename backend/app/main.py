@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
-from app import answer, documents, session
+from app import answer, documents, models, session
 from app.credentials import DEMO, PRESETS, public_presets, request_credentials
 from app.db import init_db
 from app.ingest import Embedder, IngestWorker, batch_size_from_env
@@ -121,7 +121,9 @@ def create_app(
     # Every route reads the model headers, so a bad preset or key is a 400 before any work.
     credentials = [Depends(request_credentials)]
     app.include_router(documents.router, dependencies=credentials)
-    app.include_router(answer.router, dependencies=credentials)
+    # The chat route declares its own dependency because only it accepts X-Model-Name.
+    app.include_router(answer.router)
+    app.include_router(models.router)
 
     @app.get("/presets", summary="The model presets a visitor can pick")
     def presets() -> PresetList:

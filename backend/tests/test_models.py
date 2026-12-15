@@ -52,7 +52,8 @@ OPENAI_MODELS = [
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
-    with TestClient(create_app(create_engine("sqlite://"))) as test_client:
+    engine = create_engine(f"sqlite:///{tmp_path}/test.db")
+    with TestClient(create_app(engine)) as test_client:
         yield test_client
 
 
