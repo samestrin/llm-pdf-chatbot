@@ -209,7 +209,7 @@ def test_no_base_url_is_accepted_from_the_request(headers):
 
 
 def test_the_dependency_takes_no_url_from_the_request():
-    params = {"x_model_preset", "x_model_key", "x_demo_code"}
+    params = {"x_model_preset", "x_model_key", "x_demo_code", "x_model_name"}
     deps = TestClient(create_app(create_engine("sqlite://"))).get("/openapi.json").json()
     headers = {
         p["name"].lower()

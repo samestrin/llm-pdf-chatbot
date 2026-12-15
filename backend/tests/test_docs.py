@@ -32,6 +32,7 @@ SPEC_PATHS = {
     "/collections/{collection}": ["delete"],
     "/collections/{collection}/chat": ["post"],
     "/health": ["get"],
+    "/models": ["post"],
     "/presets": ["get"],
 }
 
