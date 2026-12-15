@@ -265,7 +265,7 @@ test('without a model list the free-text field stands alone, and a code shows no
   await saveKey(page, 'OpenAI', KEY)
   await expect(page.getByLabel('Other model')).toBeVisible()
   await expect(page.getByLabel('Model', { exact: true })).toHaveCount(0)
-  await expect(page.getByText(/leave the field empty for gpt-5-nano \(recommended\)/)).toBeVisible()
+  await expect(page.getByText(/so answers use gpt-5-nano \(recommended\)/)).toBeVisible()
   await saveKey(page, 'Demo code', 'demo-code-123')
   await expect(page.getByLabel('Other model')).toHaveCount(0)
 })

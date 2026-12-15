@@ -320,7 +320,13 @@ describe('KeyPanel model picker', () => {
     )
     const other = await screen.findByLabelText('Other model')
     expect(screen.queryByLabelText('Model')).toBeNull()
-    expect(screen.getByText(/syn:small:text \(recommended\)/)).toBeInTheDocument()
+    // Never invites a typed model the server would refuse: without a list, only the default answers.
+    expect(
+      screen.getByText(
+        'Could not get Synthetic’s model list, so answers use syn:small:text (recommended). A typed model is checked against that list, so it can be used only once the list can be read.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Type a model, or leave the field empty/)).toBeNull()
     // Empty: the server's default.
     expect(onModelChange).toHaveBeenLastCalledWith(null)
     fireEvent.change(other, { target: { value: 'syn:large:text' } })
