@@ -22,8 +22,9 @@ type ModelListState =
  *
  * With the visitor's own key, a "Model" list below it holds the provider's models from
  * `POST /models`, the default pre-selected and marked "(recommended)", and a free-text
- * "Other model" field used instead when filled. If the list cannot be read the field is
- * shown alone (empty means the default). The choice is held for the session only, never
+ * "Other model" field used instead when filled; the server answers with a typed model only
+ * if the provider lists it. If the list cannot be read the field is shown alone, and only
+ * the default (an empty field) can answer. The choice is held for the session only, never
  * stored, and is never offered with a demo code: that answers with the server's model.
  */
 export default function KeyPanel({
@@ -268,8 +269,9 @@ function ModelPicker({
       </div>
       {!list && (
         <p className="key-note">
-          Could not get {providerLabel}’s model list.
-          {fallback && ` Type a model, or leave the field empty for ${fallback} (recommended).`}
+          Could not get {providerLabel}’s model list
+          {fallback ? `, so answers use ${fallback} (recommended).` : '.'} A typed model is checked
+          against that list, so it can be used only once the list can be read.
         </p>
       )}
       {list?.note && <p className="key-note">{list.note}</p>}

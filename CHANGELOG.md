@@ -7,7 +7,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - Visitors using their own provider key can list text-capable chat models through `POST /models` and choose one with `X-Model-Name`; the server validates the choice before answering, keeps the collection's embedding model unchanged, and refuses demo-code, unlisted-model and unavailable-list cases without exposing the key.
-- In a public demo, a visitor with their own key picks the answer model under the key panel: a **Model** list from `POST /models` with the default pre-selected and marked "(recommended)", and an **Other model** free-text field that is used instead when filled and stands alone when the list cannot be read. The choice is sent as `X-Model-Name` on the chat request, kept for the visit only and never stored; a demo code shows no picker.
+- In a public demo, a visitor with their own key picks the answer model under the key panel: a **Model** list from `POST /models` with the default pre-selected and marked "(recommended)", and an **Other model** free-text field that is used instead when filled (the server still refuses a model the provider does not list) and stands alone when the list cannot be read, when only the default can answer. The choice is sent as `X-Model-Name` on the chat request, kept for the visit only and never stored; a demo code shows no picker.
 
 ### Changed
 
