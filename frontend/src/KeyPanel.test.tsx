@@ -1,6 +1,6 @@
 import { createRef } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
-import type { Preset } from './api'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ModelList, Preset } from './api'
 import KeyPanel from './KeyPanel'
 
 const presets: Preset[] = [
@@ -231,5 +231,135 @@ describe('KeyPanel', () => {
       />,
     )
     expect(ref.current).toBe(screen.getByLabelText('OpenAI API key'))
+  })
+})
+
+describe('KeyPanel model picker', () => {
+  const SYNTHETIC: ModelList = {
+    default: 'syn:small:text',
+    models: ['syn:small:text', 'syn:large:text'],
+    note: null,
+  }
+
+  function picker(
+    stored: { preset: string; keys: Record<string, string>; remember: boolean } | null,
+    loadModels: (preset: string) => Promise<ModelList> = () => Promise.resolve(SYNTHETIC),
+  ) {
+    const load = vi.fn((credentials: { preset: string; secret: string }) =>
+      loadModels(credentials.preset),
+    )
+    const onModelChange = vi.fn()
+    render(
+      <KeyPanel
+        presets={[{ ...presets[1], chat_model: 'syn:small:text' }, presets[0], presets[2]]}
+        notice={NOTICE}
+        stored={stored}
+        onSave={() => {}}
+        onClear={() => {}}
+        loadModels={load}
+        onModelChange={onModelChange}
+      />,
+    )
+    return { load, onModelChange }
+  }
+
+  it('shows no picker before a key is entered', () => {
+    const { load } = picker(null)
+    expect(screen.queryByLabelText('Model')).toBeNull()
+    expect(screen.queryByLabelText('Other model')).toBeNull()
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('pre-selects the default and marks it "(recommended)"', async () => {
+    const { load, onModelChange } = picker({
+      preset: 'synthetic',
+      keys: { synthetic: 'sk-k' },
+      remember: false,
+    })
+    const list = await screen.findByLabelText('Model')
+    expect(load).toHaveBeenLastCalledWith({ preset: 'synthetic', secret: 'sk-k' }, expect.anything())
+    expect(list).toHaveValue('syn:small:text')
+    expect([...list.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'syn:small:text (recommended)',
+      'syn:large:text',
+    ])
+    expect(screen.getByLabelText('Other model')).toHaveValue('')
+    expect(onModelChange).toHaveBeenLastCalledWith('syn:small:text')
+  })
+
+  it('fills the list when a key is typed, and reports a model picked from it', async () => {
+    const { load, onModelChange } = picker(null)
+    fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'synthetic' } })
+    fireEvent.change(screen.getByLabelText('Synthetic API key'), { target: { value: ' sk-k ' } })
+    const list = await screen.findByLabelText('Model')
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenLastCalledWith({ preset: 'synthetic', secret: 'sk-k' }, expect.anything())
+    fireEvent.change(list, { target: { value: 'syn:large:text' } })
+    expect(onModelChange).toHaveBeenLastCalledWith('syn:large:text')
+  })
+
+  it('a typed other model is used instead of the list', async () => {
+    const { onModelChange } = picker({
+      preset: 'synthetic',
+      keys: { synthetic: 'sk-k' },
+      remember: false,
+    })
+    await screen.findByLabelText('Model')
+    fireEvent.change(screen.getByLabelText('Other model'), {
+      target: { value: '  my-org/custom  ' },
+    })
+    expect(onModelChange).toHaveBeenLastCalledWith('my-org/custom')
+    fireEvent.change(screen.getByLabelText('Other model'), { target: { value: '' } })
+    expect(onModelChange).toHaveBeenLastCalledWith('syn:small:text')
+  })
+
+  it('shows the free-text field alone, with the default named, when POST /models fails', async () => {
+    const { onModelChange } = picker(
+      { preset: 'synthetic', keys: { synthetic: 'sk-k' }, remember: false },
+      () => Promise.reject(new Error('model_list_unavailable')),
+    )
+    const other = await screen.findByLabelText('Other model')
+    expect(screen.queryByLabelText('Model')).toBeNull()
+    expect(screen.getByText(/syn:small:text \(recommended\)/)).toBeInTheDocument()
+    // Empty: the server's default.
+    expect(onModelChange).toHaveBeenLastCalledWith(null)
+    fireEvent.change(other, { target: { value: 'syn:large:text' } })
+    expect(onModelChange).toHaveBeenLastCalledWith('syn:large:text')
+  })
+
+  it('shows the provider’s note when its list carries no modality data', async () => {
+    picker({ preset: 'synthetic', keys: { synthetic: 'sk-k' }, remember: false }, () =>
+      Promise.resolve({ ...SYNTHETIC, note: 'text output not checked' }),
+    )
+    expect(await screen.findByText('text output not checked')).toBeInTheDocument()
+  })
+
+  it('hides the picker with a demo code and never asks for a list', async () => {
+    const { load, onModelChange } = picker({
+      preset: 'demo',
+      keys: { demo: 'demo-code', synthetic: 'sk-k' },
+      remember: false,
+    })
+    // Long enough for a list request to have gone out.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(load).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Model')).toBeNull()
+    expect(screen.queryByLabelText('Other model')).toBeNull()
+    expect(onModelChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it('switching from a key to a demo code hides the picker and drops the choice', async () => {
+    const { onModelChange } = picker({
+      preset: 'synthetic',
+      keys: { synthetic: 'sk-k', demo: 'demo-code' },
+      remember: false,
+    })
+    fireEvent.change(await screen.findByLabelText('Model'), {
+      target: { value: 'syn:large:text' },
+    })
+    fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'demo' } })
+    await waitFor(() => expect(screen.queryByLabelText('Model')).toBeNull())
+    expect(screen.queryByLabelText('Other model')).toBeNull()
+    expect(onModelChange).toHaveBeenLastCalledWith(null)
   })
 })

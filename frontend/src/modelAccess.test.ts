@@ -176,4 +176,19 @@ describe('modelHeaders', () => {
       'X-Demo-Code': 'demo-code',
     })
   })
+
+  it('adds a chosen model as X-Model-Name with a key', () => {
+    expect(modelHeaders({ preset: 'openai', secret: 'sk-k', model: 'gpt-5' })).toEqual({
+      'X-Model-Preset': 'openai',
+      'X-Model-Key': 'sk-k',
+      'X-Model-Name': 'gpt-5',
+    })
+  })
+
+  it('never sends X-Model-Name with a demo code: the server keeps its model', () => {
+    expect(modelHeaders({ preset: 'demo', secret: 'demo-code', model: 'gpt-5' })).toEqual({
+      'X-Model-Preset': 'demo',
+      'X-Demo-Code': 'demo-code',
+    })
+  })
 })
